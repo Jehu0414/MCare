@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "mobile-care-receipt-v2";
+const CACHE_NAME = "mobile-care-receipt-v3";
 const APP_SHELL = [
   "./index.html",
   "./styles.css",

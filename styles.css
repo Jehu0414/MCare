@@ -339,6 +339,26 @@ h1 {
   margin-left: auto;
 }
 
+.discount-field {
+  max-width: 260px;
+  margin-left: auto;
+  margin-right: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.discount-field label {
+  white-space: nowrap;
+}
+
+.discount-field select {
+  max-width: 110px;
+  min-height: 34px;
+  margin-left: auto;
+  padding: 5px 8px;
+}
+
 .currency-input {
   display: flex;
   align-items: center;

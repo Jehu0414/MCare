@@ -14,6 +14,7 @@
   const itemList = document.getElementById("itemList");
   const statusSelect = document.getElementById("repairStatus");
   const paymentAmount = document.getElementById("paymentAmount");
+  const discountPercent = document.getElementById("discountPercent");
   const notice = document.getElementById("notice");
   const historyDialog = document.getElementById("receiptHistoryDialog");
   const historyList = document.getElementById("historyList");
@@ -61,6 +62,8 @@
       document.getElementById("comments").value.trim();
     document.getElementById("printStatus").textContent =
       statusSelect.value === "DOWN PAYMENT" ? "DOWN PAYMENT" : "PAID";
+    document.getElementById("printDiscount").textContent =
+      `${discountPercent.value}%`;
   }
 
   function getReceiptData() {
@@ -72,6 +75,7 @@
       phoneBrand: document.getElementById("phoneBrand").value,
       comments: document.getElementById("comments").value,
       paymentAmount: paymentAmount.value,
+      discountPercent: discountPercent.value,
       items: getItemRows().map((row) => ({
         name: row.querySelector(".item-name").value,
         price: row.querySelector(".item-price").value
@@ -93,17 +97,25 @@
 
   function updateReceipt() {
     const total = getItemsTotal();
+    const percent = Number(discountPercent.value);
+    const safePercent = Number.isFinite(percent)
+      ? Math.min(Math.max(percent, 0), 100)
+      : 0;
+    const discountAmount = total * (safePercent / 100);
+    const discountedTotal = Math.max(total - discountAmount, 0);
     const isDownPayment = statusSelect.value === "DOWN PAYMENT";
     const isPaid = statusSelect.value === "PAID";
     const enteredPayment = Number(paymentAmount.value);
     const payment = isPaid
-      ? total
+      ? discountedTotal
       : isDownPayment && Number.isFinite(enteredPayment)
-        ? Math.min(Math.max(enteredPayment, 0), total)
+        ? Math.min(Math.max(enteredPayment, 0), discountedTotal)
         : 0;
-    const balance = Math.max(total - payment, 0);
+    const balance = Math.max(discountedTotal - payment, 0);
 
     document.getElementById("itemsTotal").textContent = formatMoney(total);
+    document.getElementById("discountAmount").textContent = formatMoney(discountAmount);
+    document.getElementById("discountedTotal").textContent = formatMoney(discountedTotal);
     document.getElementById("balanceDue").textContent = formatMoney(balance);
     document.getElementById("balanceLabel").textContent = isPaid ? "Balance" : "Balance due";
     document.getElementById("paymentField").hidden = !isDownPayment;
@@ -169,6 +181,8 @@
       typeof data.phoneBrand === "string" &&
       typeof data.comments === "string" &&
       typeof data.paymentAmount === "string" &&
+      (data.discountPercent === undefined ||
+        typeof data.discountPercent === "string") &&
       Array.isArray(data.items) &&
       data.items.length <= MAX_ITEMS &&
       data.items.every((item) =>
@@ -264,10 +278,15 @@
         return sum + (Number.isFinite(price) && price > 0 ? price : 0);
       }, 0);
       const enteredPayment = Number(data.paymentAmount);
+      const percent = Number(data.discountPercent || "0");
+      const safePercent = Number.isFinite(percent)
+        ? Math.min(Math.max(percent, 0), 100)
+        : 0;
+      const discountedTotal = total * (1 - safePercent / 100);
       const payment = data.status === "PAID"
-        ? total
+        ? discountedTotal
         : Number.isFinite(enteredPayment)
-          ? Math.min(Math.max(enteredPayment, 0), total)
+          ? Math.min(Math.max(enteredPayment, 0), discountedTotal)
           : 0;
       const card = document.createElement("article");
       card.className = "history-card";
@@ -298,7 +317,9 @@
       summary.className = "history-card-summary";
       summary.textContent =
         `${data.status === "PAID" ? "Paid" : "Down payment"} · ` +
-        `Total ${formatMoney(total)} · Balance ${formatMoney(Math.max(total - payment, 0))}`;
+        `Total ${formatMoney(total)} · Discount ${data.discountPercent || "0"}% · ` +
+        `After discount ${formatMoney(discountedTotal)} · ` +
+        `Balance ${formatMoney(Math.max(discountedTotal - payment, 0))}`;
 
       const savedAt = document.createElement("p");
       savedAt.className = "history-card-time";
@@ -344,6 +365,10 @@
     document.getElementById("comments").value = data.comments;
     statusSelect.value = data.status;
     paymentAmount.value = data.paymentAmount;
+    discountPercent.value = ["0","5","10","15","20","25","30","35","40","45","50",
+      "55","60","65","70","75","80","85","90","95","100"].includes(data.discountPercent)
+      ? data.discountPercent
+      : "0";
     itemList.replaceChildren();
     data.items.forEach((item) => addItemRow(item));
     if (getItemRows().length === 0) addItemRow();
@@ -406,6 +431,7 @@
       phoneBrand: typeof data.phoneBrand === "string" ? data.phoneBrand : "",
       comments: typeof data.comments === "string" ? data.comments : "",
       paymentAmount: data.paymentAmount ? String(data.paymentAmount) : "",
+      discountPercent: data.discountPercent ? String(data.discountPercent) : "0",
       items: items.map((item) => ({
         name: item && item.name ? String(item.name) : "",
         price: item && item.price ? String(item.price) : ""
@@ -424,6 +450,7 @@
     document.getElementById("comments").value = "";
     statusSelect.value = "DOWN PAYMENT";
     paymentAmount.value = "";
+    discountPercent.value = "0";
     itemList.replaceChildren();
     addItemRow();
     setNotice("");
@@ -476,6 +503,7 @@
   document.getElementById("printButton").addEventListener("click", printReceipt);
   statusSelect.addEventListener("change", updateReceipt);
   paymentAmount.addEventListener("input", updateReceipt);
+  discountPercent.addEventListener("change", updateReceipt);
 
   document.querySelectorAll("#custName, #saleDate, #warrantyDate, #phoneBrand, #comments").forEach((input) => {
     input.addEventListener("input", saveData);
