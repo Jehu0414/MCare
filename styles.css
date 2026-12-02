@@ -425,6 +425,8 @@ h1 {
 .actions {
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 10px;
 }
 
@@ -440,6 +442,17 @@ h1 {
   box-shadow: 0 10px 22px rgba(49, 94, 232, 0.3);
 }
 
+.button-danger {
+  min-width: 0;
+  background: #b8322a;
+  box-shadow: none;
+  color: #fff;
+}
+
+.button-danger:hover {
+  background: #962720;
+}
+
 .notice {
   margin: 0 0 14px;
   color: #a3312c;
@@ -448,6 +461,27 @@ h1 {
 
 .notice:empty {
   display: none;
+}
+
+.history-edit-validation {
+  width: min(100%, 620px);
+  margin: 10px auto 0;
+  padding: 11px 14px;
+  border: 1px solid #f1b8b5;
+  border-left: 4px solid #c43e38;
+  border-radius: 9px;
+  background: #fff4f3;
+  color: #922d28;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.receipt .is-invalid {
+  border-color: #c43e38;
+}
+
+.receipt .is-invalid:focus {
+  box-shadow: 0 0 0 3px rgba(196, 62, 56, 0.16);
 }
 
 [hidden] {
@@ -474,6 +508,13 @@ h1 {
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
+}
+
+.history-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 .history-dialog-header {
@@ -558,6 +599,10 @@ h1 {
   white-space: nowrap;
 }
 
+.history-delete {
+  color: #a3312c;
+}
+
 .confirm-dialog {
   width: min(100% - 32px, 420px);
   padding: 24px;
@@ -591,6 +636,10 @@ h1 {
 .confirm-dialog .button-primary {
   min-width: 0;
   box-shadow: none;
+}
+
+.confirm-dialog .button-danger {
+  min-width: 0;
 }
 
 @media (max-width: 520px) {
@@ -691,6 +740,10 @@ h1 {
   .history-dialog-header,
   .history-card-header {
     flex-direction: column;
+  }
+
+  .history-card-actions {
+    justify-content: flex-start;
   }
 
   .history-reprint {

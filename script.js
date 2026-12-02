@@ -17,12 +17,26 @@
   const discountPercent = document.getElementById("discountPercent");
   const notice = document.getElementById("notice");
   const historyDialog = document.getElementById("receiptHistoryDialog");
+  const historyActionDialog = document.getElementById("historyActionDialog");
+  const historyActionTitle = document.getElementById("historyActionTitle");
+  const historyActionMessage = document.getElementById("historyActionMessage");
+  const confirmHistoryActionButton = document.getElementById("confirmHistoryAction");
+  const historyEditValidation = document.getElementById("historyEditValidation");
   const historyList = document.getElementById("historyList");
   const historySearch = document.getElementById("historySearch");
   const historyStatus = document.getElementById("historyStatus");
+  const receiptHistoryButton = document.getElementById("receiptHistoryButton");
+  const newReceiptButton = document.getElementById("newReceiptButton");
+  const printButton = document.getElementById("printButton");
+  const saveHistoryEditButton = document.getElementById("saveHistoryEditButton");
+  const cancelHistoryEditButton = document.getElementById("cancelHistoryEditButton");
   let historyRecords = [];
   let historyError = "";
   let suppressDraftSave = false;
+  let editingHistoryId = null;
+  let receiptBeforeHistoryEdit = null;
+  let pendingHistoryAction = null;
+  let invalidHistoryEditField = null;
 
   function formatMoney(amount) {
     return currency.format(amount);
@@ -60,8 +74,7 @@
       document.getElementById("phoneBrand").value.trim();
     document.getElementById("printComments").textContent =
       document.getElementById("comments").value.trim();
-    document.getElementById("printStatus").textContent =
-      statusSelect.value === "DOWN PAYMENT" ? "DOWN PAYMENT" : "PAID";
+    document.getElementById("printStatus").textContent = statusSelect.value;
     document.getElementById("printDiscount").textContent =
       `${discountPercent.value}%`;
   }
@@ -176,7 +189,7 @@
       typeof data.name === "string" &&
       data.name.trim() &&
       typeof data.saleDate === "string" &&
-      ["DOWN PAYMENT", "PAID"].includes(data.status) &&
+      ["BILIN", "DOWN PAYMENT", "PAID"].includes(data.status) &&
       typeof data.warrantyDate === "string" &&
       typeof data.phoneBrand === "string" &&
       typeof data.comments === "string" &&
@@ -311,12 +324,28 @@
       reprintButton.className = "button button-secondary history-reprint";
       reprintButton.textContent = "Print again";
       reprintButton.addEventListener("click", () => printHistoryRecord(record));
-      header.append(details, reprintButton);
+
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "button button-secondary history-reprint";
+      editButton.textContent = "Edit";
+      editButton.addEventListener("click", () => requestHistoryAction("edit", record));
+
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.className = "button button-secondary history-reprint history-delete";
+      deleteButton.textContent = "Delete";
+      deleteButton.addEventListener("click", () => requestHistoryAction("delete", record));
+
+      const cardActions = document.createElement("div");
+      cardActions.className = "history-card-actions";
+      cardActions.append(reprintButton, editButton, deleteButton);
+      header.append(details, cardActions);
 
       const summary = document.createElement("p");
       summary.className = "history-card-summary";
       summary.textContent =
-        `${data.status === "PAID" ? "Paid" : "Down payment"} · ` +
+        `${data.status} · ` +
         `Total ${formatMoney(total)} · Discount ${data.discountPercent || "0"}% · ` +
         `After discount ${formatMoney(discountedTotal)} · ` +
         `Balance ${formatMoney(Math.max(discountedTotal - payment, 0))}`;
@@ -354,6 +383,170 @@
       setNotice("The receipt will print, but it could not be saved to history.");
       renderHistory();
       return false;
+    }
+  }
+
+  function setHistoryEditMode(isEditing) {
+    printButton.hidden = isEditing;
+    saveHistoryEditButton.hidden = !isEditing;
+    cancelHistoryEditButton.hidden = !isEditing;
+    receiptHistoryButton.disabled = isEditing;
+    newReceiptButton.disabled = isEditing;
+    if (!isEditing) clearHistoryEditValidation();
+  }
+
+  function requestHistoryAction(type, record) {
+    if (!isHistoryRecord(record)) {
+      setNotice(`This saved receipt is invalid and cannot be ${type === "edit" ? "edited" : "deleted"}.`);
+      return;
+    }
+
+    pendingHistoryAction = { type, record };
+    const isEditing = type === "edit";
+    historyActionTitle.textContent = isEditing ? "Edit this receipt?" : "Delete this receipt?";
+    historyActionMessage.textContent = isEditing
+      ? `Load the saved receipt for ${record.data.name} into the form? You can review it before saving changes.`
+      : `Delete the saved receipt for ${record.data.name}? This action cannot be undone.`;
+    confirmHistoryActionButton.textContent = isEditing ? "Continue to edit" : "Delete receipt";
+    confirmHistoryActionButton.className = isEditing
+      ? "button button-primary"
+      : "button button-danger";
+    historyActionDialog.showModal();
+  }
+
+  function confirmHistoryAction() {
+    if (!pendingHistoryAction) return;
+    const { type, record } = pendingHistoryAction;
+    pendingHistoryAction = null;
+    historyActionDialog.close();
+    if (type === "edit") {
+      beginHistoryEdit(record);
+    } else {
+      deleteHistoryRecord(record);
+    }
+  }
+
+  function beginHistoryEdit(record) {
+    if (!isHistoryRecord(record)) {
+      setNotice("This saved receipt is invalid and cannot be edited.");
+      return;
+    }
+
+    clearHistoryEditValidation();
+    receiptBeforeHistoryEdit = getReceiptData();
+    editingHistoryId = record.id;
+    suppressDraftSave = true;
+    applyReceiptData(record.data);
+    updateReceipt();
+    setHistoryEditMode(true);
+    historyDialog.close();
+    setNotice(`Editing the saved receipt for ${record.data.name}. Save changes or cancel the edit.`);
+    document.getElementById("custName").focus();
+  }
+
+  function clearHistoryEditValidation() {
+    if (invalidHistoryEditField) {
+      invalidHistoryEditField.classList.remove("is-invalid");
+      invalidHistoryEditField.removeAttribute("aria-invalid");
+      invalidHistoryEditField = null;
+    }
+    historyEditValidation.textContent = "";
+    historyEditValidation.hidden = true;
+  }
+
+  function showHistoryEditValidation(message, field) {
+    clearHistoryEditValidation();
+    historyEditValidation.textContent = message;
+    historyEditValidation.hidden = false;
+    if (field) {
+      invalidHistoryEditField = field;
+      field.classList.add("is-invalid");
+      field.setAttribute("aria-invalid", "true");
+      field.focus();
+    }
+  }
+
+  function finishHistoryEdit(data) {
+    editingHistoryId = null;
+    receiptBeforeHistoryEdit = null;
+    suppressDraftSave = false;
+    setHistoryEditMode(false);
+    applyReceiptData(data);
+    updateReceipt();
+  }
+
+  function saveHistoryEdit() {
+    if (!editingHistoryId) return;
+
+    const invalidField = Array.from(
+      document.querySelectorAll(".receipt input, .receipt select")
+    ).find((field) => !field.checkValidity());
+    if (invalidField) {
+      const message = invalidField.id === "custName"
+        ? "Customer name is required."
+        : invalidField.validity.rangeUnderflow
+          ? "Enter a zero or positive amount."
+          : invalidField.validity.stepMismatch
+            ? "Enter an amount with no more than two decimal places."
+            : "Please check this field and try again.";
+      showHistoryEditValidation(message, invalidField);
+      return;
+    }
+
+    const data = getReceiptData();
+    if (!isReceiptData(data)) {
+      showHistoryEditValidation(
+        "Enter a customer name before saving changes.",
+        document.getElementById("custName")
+      );
+      return;
+    }
+
+    const recordIndex = historyRecords.findIndex((record) => record.id === editingHistoryId);
+    if (recordIndex < 0) {
+      setNotice("This receipt is no longer in history. Reload receipt history and try again.");
+      return;
+    }
+
+    clearHistoryEditValidation();
+    const updatedRecords = historyRecords.slice();
+    updatedRecords[recordIndex] = { ...updatedRecords[recordIndex], data };
+    try {
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(updatedRecords));
+      historyRecords = updatedRecords;
+      historyError = "";
+      finishHistoryEdit(data);
+      setNotice("Receipt history updated.");
+      renderHistory();
+    } catch (error) {
+      console.error("Could not update receipt history in this browser.", error);
+      setNotice("Changes could not be saved to receipt history. Your edit is still open.");
+    }
+  }
+
+  function cancelHistoryEdit() {
+    if (!editingHistoryId || !receiptBeforeHistoryEdit) return;
+    const originalData = receiptBeforeHistoryEdit;
+    finishHistoryEdit(originalData);
+    setNotice("Receipt history edit canceled.");
+  }
+
+  function deleteHistoryRecord(record) {
+    if (!isHistoryRecord(record)) {
+      setNotice("This saved receipt is invalid and cannot be deleted.");
+      return;
+    }
+
+    const updatedRecords = historyRecords.filter((savedRecord) => savedRecord.id !== record.id);
+    try {
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(updatedRecords));
+      historyRecords = updatedRecords;
+      historyError = "";
+      renderHistory();
+      setNotice("Receipt deleted from history.");
+    } catch (error) {
+      console.error("Could not delete receipt history in this browser.", error);
+      setNotice("The receipt could not be deleted from history.");
     }
   }
 
@@ -458,6 +651,7 @@
   }
 
   function showNewReceiptConfirmation() {
+    if (editingHistoryId) return;
     document.getElementById("newReceiptDialog").showModal();
   }
 
@@ -475,6 +669,10 @@
   }
 
   function printReceipt() {
+    if (editingHistoryId) {
+      saveHistoryEdit();
+      return;
+    }
     const data = getReceiptData();
     if (!data.name.trim()) {
       setNotice("Enter the customer name before printing.");
@@ -487,20 +685,31 @@
   }
 
   document.getElementById("addItemButton").addEventListener("click", () => addItemRow());
-  document.getElementById("receiptHistoryButton").addEventListener("click", () => {
+  receiptHistoryButton.addEventListener("click", () => {
     renderHistory();
     historyDialog.showModal();
   });
   document.getElementById("closeReceiptHistory").addEventListener("click", () => historyDialog.close());
   historySearch.addEventListener("input", renderHistory);
   const newReceiptDialog = document.getElementById("newReceiptDialog");
-  document.getElementById("newReceiptButton").addEventListener("click", showNewReceiptConfirmation);
+  const cancelHistoryActionButton = document.getElementById("cancelHistoryAction");
+  newReceiptButton.addEventListener("click", showNewReceiptConfirmation);
   document.getElementById("cancelNewReceipt").addEventListener("click", () => newReceiptDialog.close());
   document.getElementById("confirmNewReceipt").addEventListener("click", () => {
     newReceiptDialog.close();
     resetForm();
   });
-  document.getElementById("printButton").addEventListener("click", printReceipt);
+  printButton.addEventListener("click", printReceipt);
+  saveHistoryEditButton.addEventListener("click", saveHistoryEdit);
+  cancelHistoryEditButton.addEventListener("click", cancelHistoryEdit);
+  cancelHistoryActionButton.addEventListener("click", () => {
+    pendingHistoryAction = null;
+    historyActionDialog.close();
+  });
+  confirmHistoryActionButton.addEventListener("click", confirmHistoryAction);
+  historyActionDialog.addEventListener("cancel", () => {
+    pendingHistoryAction = null;
+  });
   statusSelect.addEventListener("change", updateReceipt);
   paymentAmount.addEventListener("input", updateReceipt);
   discountPercent.addEventListener("change", updateReceipt);
@@ -508,6 +717,16 @@
   document.querySelectorAll("#custName, #saleDate, #warrantyDate, #phoneBrand, #comments").forEach((input) => {
     input.addEventListener("input", saveData);
     input.addEventListener("change", saveData);
+  });
+
+  document.querySelectorAll(".receipt input, .receipt select").forEach((field) => {
+    const clearResolvedValidation = () => {
+      if (invalidHistoryEditField === field && field.checkValidity()) {
+        clearHistoryEditValidation();
+      }
+    };
+    field.addEventListener("input", clearResolvedValidation);
+    field.addEventListener("change", clearResolvedValidation);
   });
 
   document.addEventListener("keydown", (event) => {

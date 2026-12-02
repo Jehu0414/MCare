@@ -148,13 +148,16 @@
 
     <div class="actions no-print">
       <button class="button button-primary" id="printButton" type="button">Print receipt</button>
+      <button class="button button-primary" id="saveHistoryEditButton" type="button" hidden>Save changes</button>
+      <button class="button button-secondary" id="cancelHistoryEditButton" type="button" hidden>Cancel edit</button>
     </div>
+    <p class="history-edit-validation no-print" id="historyEditValidation" role="alert" hidden></p>
 
     <dialog class="history-dialog no-print" id="receiptHistoryDialog" aria-labelledby="receiptHistoryTitle">
       <div class="history-dialog-header">
         <div>
           <h2 id="receiptHistoryTitle">Receipt history</h2>
-          <p>Saved receipts stay in this browser and are not included when printing.</p>
+          <p>Receipts stay in this browser and are not included when printing. There is no receipt-count limit; available browser storage applies.</p>
         </div>
         <button class="button button-secondary" id="closeReceiptHistory" type="button">Close</button>
       </div>
@@ -170,6 +173,15 @@
       <div class="confirm-dialog-actions">
         <button class="button button-secondary" id="cancelNewReceipt" type="button">Cancel</button>
         <button class="button button-primary" id="confirmNewReceipt" type="button">Start new receipt</button>
+      </div>
+    </dialog>
+
+    <dialog class="confirm-dialog" id="historyActionDialog" aria-labelledby="historyActionTitle" aria-describedby="historyActionMessage">
+      <h2 id="historyActionTitle"></h2>
+      <p id="historyActionMessage"></p>
+      <div class="confirm-dialog-actions">
+        <button class="button button-secondary" id="cancelHistoryAction" type="button">Cancel</button>
+        <button class="button button-primary" id="confirmHistoryAction" type="button"></button>
       </div>
     </dialog>
   </main>
