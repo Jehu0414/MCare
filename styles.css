@@ -599,8 +599,37 @@ h1 {
   white-space: nowrap;
 }
 
+.history-reprint {
+  border: 0;
+  color: #fff;
+}
+
+.history-reprint:hover {
+  color: #fff;
+}
+
+.history-print {
+  background: #f77f00;
+}
+
+.history-print:hover {
+  background: #dd7100;
+}
+
+.history-edit {
+  background: #0074e0;
+}
+
+.history-edit:hover {
+  background: #0063c2;
+}
+
 .history-delete {
-  color: #a3312c;
+  background: #dc2626;
+}
+
+.history-delete:hover {
+  background: #b91c1c;
 }
 
 .confirm-dialog {

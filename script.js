@@ -265,6 +265,34 @@
     }).format(new Date(value));
   }
 
+  function getHistoryTotals(data) {
+    const itemsTotal = data.items.reduce((sum, item) => {
+      const price = Number(item.price);
+      return sum + (Number.isFinite(price) && price > 0 ? price : 0);
+    }, 0);
+    const percent = Number(data.discountPercent || "0");
+    const safePercent = Number.isFinite(percent)
+      ? Math.min(Math.max(percent, 0), 100)
+      : 0;
+    const discountAmount = itemsTotal * (safePercent / 100);
+    const discountedTotal = Math.max(itemsTotal - discountAmount, 0);
+    const enteredPayment = Number(data.paymentAmount);
+    const payment = data.status === "PAID"
+      ? discountedTotal
+      : data.status === "DOWN PAYMENT" && Number.isFinite(enteredPayment)
+        ? Math.min(Math.max(enteredPayment, 0), discountedTotal)
+        : 0;
+
+    return {
+      itemsTotal,
+      discountPercent: safePercent,
+      discountAmount,
+      discountedTotal,
+      payment,
+      balance: Math.max(discountedTotal - payment, 0)
+    };
+  }
+
   function renderHistory() {
     const query = historySearch.value.trim().toLowerCase();
     const matches = historyRecords.filter((record) =>
@@ -286,21 +314,7 @@
 
     matches.forEach((record) => {
       const data = record.data;
-      const total = data.items.reduce((sum, item) => {
-        const price = Number(item.price);
-        return sum + (Number.isFinite(price) && price > 0 ? price : 0);
-      }, 0);
-      const enteredPayment = Number(data.paymentAmount);
-      const percent = Number(data.discountPercent || "0");
-      const safePercent = Number.isFinite(percent)
-        ? Math.min(Math.max(percent, 0), 100)
-        : 0;
-      const discountedTotal = total * (1 - safePercent / 100);
-      const payment = data.status === "PAID"
-        ? discountedTotal
-        : Number.isFinite(enteredPayment)
-          ? Math.min(Math.max(enteredPayment, 0), discountedTotal)
-          : 0;
+      const totals = getHistoryTotals(data);
       const card = document.createElement("article");
       card.className = "history-card";
 
@@ -321,19 +335,19 @@
 
       const reprintButton = document.createElement("button");
       reprintButton.type = "button";
-      reprintButton.className = "button button-secondary history-reprint";
+      reprintButton.className = "button history-reprint history-print";
       reprintButton.textContent = "Print again";
       reprintButton.addEventListener("click", () => printHistoryRecord(record));
 
       const editButton = document.createElement("button");
       editButton.type = "button";
-      editButton.className = "button button-secondary history-reprint";
+      editButton.className = "button history-reprint history-edit";
       editButton.textContent = "Edit";
       editButton.addEventListener("click", () => requestHistoryAction("edit", record));
 
       const deleteButton = document.createElement("button");
       deleteButton.type = "button";
-      deleteButton.className = "button button-secondary history-reprint history-delete";
+      deleteButton.className = "button history-reprint history-delete";
       deleteButton.textContent = "Delete";
       deleteButton.addEventListener("click", () => requestHistoryAction("delete", record));
 
@@ -345,10 +359,10 @@
       const summary = document.createElement("p");
       summary.className = "history-card-summary";
       summary.textContent =
-        `${data.status} · ` +
-        `Total ${formatMoney(total)} · Discount ${data.discountPercent || "0"}% · ` +
-        `After discount ${formatMoney(discountedTotal)} · ` +
-        `Balance ${formatMoney(Math.max(discountedTotal - payment, 0))}`;
+        `${data.status} · Total ${formatMoney(totals.itemsTotal)} · ` +
+        `Discount ${totals.discountPercent}% · ` +
+        `After discount ${formatMoney(totals.discountedTotal)} · ` +
+        `Balance ${formatMoney(totals.balance)}`;
 
       const savedAt = document.createElement("p");
       savedAt.className = "history-card-time";
